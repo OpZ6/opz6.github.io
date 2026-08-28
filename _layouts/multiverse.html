@@ -13,10 +13,12 @@
         {% assign current_tag = page.tag | default: "all" %}
 
         {% for image in site.data.images %}
+          {% assign stem = image.path | split: "." | first %}
           {% if current_tag == "all" %}
             <article class="thumb">
               <a href="{{ site.baseurl }}/assets/images/fulls/{{ image.path }}" class="image">
-                <img src="{{ site.baseurl }}/assets/images/fulls/{{ image.path }}" alt="{{ image.title }}" />
+                <img src="{{ site.baseurl }}/assets/images/thumbs/{{ stem }}.webp"
+                     alt="{{ image.title }}" loading="lazy" decoding="async" />
               </a>
               <h2>{{ image.title }}</h2>
               <p>{{ image.caption }}</p>
@@ -31,7 +33,8 @@
             {% if match %}
               <article class="thumb">
                 <a href="{{ site.baseurl }}/assets/images/fulls/{{ image.path }}" class="image">
-                  <img src="{{ site.baseurl }}/assets/images/fulls/{{ image.path }}" alt="{{ image.title }}" />
+                  <img src="{{ site.baseurl }}/assets/images/thumbs/{{ stem }}.webp"
+                       alt="{{ image.title }}" loading="lazy" decoding="async" />
                 </a>
                 <h2>{{ image.title }}</h2>
                 <p>{{ image.caption }}</p>
