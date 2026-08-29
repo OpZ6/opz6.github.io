@@ -16,7 +16,7 @@
           {% assign stem = image.path | split: "." | first %}
           {% if current_tag == "all" %}
             <article class="thumb">
-              <a href="{{ site.baseurl }}/assets/images/fulls/{{ image.path }}" class="image">
+              <a href="{{ site.baseurl }}/assets/images/fulls/{{ image.path | replace: ".jpg", ".webp" }}" class="image">
                 <img src="{{ site.baseurl }}/assets/images/thumbs/{{ stem }}.webp"
                      alt="{{ image.title }}" loading="lazy" decoding="async" />
               </a>
@@ -32,7 +32,7 @@
             {% endfor %}
             {% if match %}
               <article class="thumb">
-                <a href="{{ site.baseurl }}/assets/images/fulls/{{ image.path }}" class="image">
+                <a href="{{ site.baseurl }}/assets/images/fulls/{{ image.path | replace: ".jpg", ".webp" }}" class="image">
                   <img src="{{ site.baseurl }}/assets/images/thumbs/{{ stem }}.webp"
                        alt="{{ image.title }}" loading="lazy" decoding="async" />
                 </a>
