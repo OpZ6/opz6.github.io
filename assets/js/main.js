@@ -4,6 +4,41 @@
 	Free for personal and commercial use under the CCA 3.0 license (html5up.net/license)
 */
 
+// ---------------------------------------------------------------------------
+// 缩略图滚动加载（本站改造）
+// 主题原本在初始化时统一设置 background-image，而 CSS background 不受
+// loading="lazy" 约束，会把整页图片一次性全部下载完。改为仅在元素接近视口时
+// 才设置 background-image，实现真正的「滚动到才加载」。
+// ---------------------------------------------------------------------------
+(function () {
+    var observer = null;
+
+    if ('IntersectionObserver' in window) {
+        observer = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (!entry.isIntersecting) { return; }
+                var el = entry.target;
+                observer.unobserve(el);
+                var src = el.getAttribute('data-lazy-src');
+                if (src) {
+                    el.style.backgroundImage = 'url("' + src + '")';
+                    el.removeAttribute('data-lazy-src');
+                }
+            });
+        }, { rootMargin: '300px 0px', threshold: 0 });
+    }
+
+    window.lazyBackground = function (el, src) {
+        if (!el || !src) { return; }
+        if (observer) {
+            el.setAttribute('data-lazy-src', src);
+            observer.observe(el);
+        } else {
+            el.style.backgroundImage = 'url("' + src + '")';
+        }
+    };
+})();
+
 (function($) {
 
 	var	$window = $(window),
@@ -225,7 +260,7 @@
 				// <img> (which is then hidden). Gives us way more flexibility.
 
 					// Set background.
-						$image.css('background-image', 'url(' + $image_img.attr('src') + ')');
+						lazyBackground($image[0], $image_img.attr('data-src') || $image_img.attr('src'));
 
 					// Set background position.
 						if (x = $image_img.data('position'))
