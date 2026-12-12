@@ -21,6 +21,10 @@
 <link rel="stylesheet" href="{{ 'assets/css/main.css' | absolute_url }}">
 <noscript><link rel="stylesheet" href="{{ 'assets/css/noscript.css' | relative_url }}" /></noscript>
 
+<!-- 首选字体预加载：正文 400 字重先到，避免 FOUT 期回退字体抖动 -->
+<link rel="preload" as="font" type="font/woff2" crossorigin
+      href="{{ 'assets/fonts/source-sans-pro-400-normal.woff2' | absolute_url }}">
+
 {%- if jekyll.environment == 'production' and site.google_analytics -%}
   {%- include google-analytics.html -%}
 {%- endif -%}
