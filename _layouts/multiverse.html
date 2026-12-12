@@ -19,7 +19,7 @@
               <a href="{{ site.baseurl }}/assets/images/fulls/{{ image.path | replace: ".jpg", ".webp" }}" class="image">
                 <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
                      data-src="{{ site.baseurl }}/assets/images/thumbs/{{ stem }}.webp"
-                     alt="{{ image.title }}" decoding="async" />
+                     alt="{{ image.title }}" decoding="async" width="480" height="320"{% if forloop.first %} fetchpriority="high"{% endif %} />
               </a>
               <h2>{{ image.title }}</h2>
               <p>{{ image.caption }}</p>
@@ -36,7 +36,7 @@
                 <a href="{{ site.baseurl }}/assets/images/fulls/{{ image.path | replace: ".jpg", ".webp" }}" class="image">
                   <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
                      data-src="{{ site.baseurl }}/assets/images/thumbs/{{ stem }}.webp"
-                       alt="{{ image.title }}" decoding="async" />
+                       alt="{{ image.title }}" decoding="async" width="480" height="320"{% if forloop.first %} fetchpriority="high"{% endif %} />
                 </a>
                 <h2>{{ image.title }}</h2>
                 <p>{{ image.caption }}</p>
@@ -51,12 +51,18 @@
 
     </div>
 
-    <script src="{{ 'assets/js/jquery.min.js' | relative_url }}"></script>
-    <script src="{{ 'assets/js/jquery.poptrox.min.js' | relative_url }}"></script>
-    <script src="{{ 'assets/js/browser.min.js' | relative_url }}"></script>
-    <script src="{{ 'assets/js/breakpoints.min.js' | relative_url }}"></script>
-    <script src="{{ 'assets/js/util.js' | relative_url }}"></script>
-    <script src="{{ 'assets/js/main.js' | relative_url }}"></script>
+    <!--
+      性能：全部加 defer。
+      原先是 6 个同步 <script>，浏览器必须「下载一个 → 执行一个 → 再下下一个」，
+      每个都要独立 TLS 握手；跨境链路上这一步能吃掉 10–20 秒。
+      defer 让它并行下载、保持顺序执行，HTML 解析不再被阻塞，首屏立刻可见。
+    -->
+    <script defer src="{{ 'assets/js/jquery.min.js' | relative_url }}"></script>
+    <script defer src="{{ 'assets/js/jquery.poptrox.min.js' | relative_url }}"></script>
+    <script defer src="{{ 'assets/js/browser.min.js' | relative_url }}"></script>
+    <script defer src="{{ 'assets/js/breakpoints.min.js' | relative_url }}"></script>
+    <script defer src="{{ 'assets/js/util.js' | relative_url }}"></script>
+    <script defer src="{{ 'assets/js/main.js' | relative_url }}"></script>
 
   </body>
 

@@ -6,10 +6,22 @@
 
 {%- feed_meta -%}
 
+<!--
+  性能：提前建连。
+  GitHub Pages 的 CDN 节点在境外，跨境链路上「每多一次握手就多 1.5–8 秒」，
+  这里把后续 CSS / JS / 图片的主机提前握手，让它们与 HTML 解析并行，
+  而不是等 HTML 解析到 <script> 时才开始串行建连。
+-->
+<link rel="preconnect" href="https://opz6.github.io" crossorigin>
+<link rel="dns-prefetch" href="https://opz6.github.io">
+<link rel="preconnect" href="https://www.googletagmanager.com">
+<link rel="dns-prefetch" href="https://www.googletagmanager.com">
+
+<!-- 主样式：放在 head 最前，配合上面的 preconnect 让浏览器尽早建连抓取 -->
+<link rel="stylesheet" href="{{ 'assets/css/main.css' | absolute_url }}">
+<noscript><link rel="stylesheet" href="{{ 'assets/css/noscript.css' | relative_url }}" /></noscript>
+
 {%- if jekyll.environment == 'production' and site.google_analytics -%}
   {%- include google-analytics.html -%}
 {%- endif -%}
-
-<link rel="stylesheet" href="{{ 'assets/css/main.css' | absolute_url }}">
-<noscript><link rel="stylesheet" href="{{ 'assets/css/noscript.css' | relative_url }}" /></noscript>
 </head>
