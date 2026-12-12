@@ -17,7 +17,22 @@
 <link rel="preconnect" href="https://www.googletagmanager.com">
 <link rel="dns-prefetch" href="https://www.googletagmanager.com">
 
-<!-- 主样式：放在 head 最前，配合上面的 preconnect 让浏览器尽早建连抓取 -->
+<!--
+  最小首屏骨架：只声明背景色与基础排版，保证 HTML 一到就呈现正确的深色底，
+  避免「白屏 → 变黑」的闪烁。完整样式由下面的 main.css 提供。
+-->
+<style>
+  html { background: #242629; }
+  body { margin: 0; background: #242629; color: rgba(255,255,255,0.75);
+         font-family: "Source Sans Pro", Helvetica, sans-serif; font-size: 16pt; line-height: 1.75; }
+  body.is-preload *, body.is-preload *:before, body.is-preload *:after {
+    animation: none !important; transition: none !important; }
+  @media screen and (max-width: 1680px) { body { font-size: 13pt; } }
+  @media screen and (max-width: 736px)  { body { font-size: 12pt; } }
+</style>
+
+<!-- 主样式：preload 提升优先级，让它在解析 <head> 时就开始下载 -->
+<link rel="preload" as="style" href="{{ 'assets/css/main.css' | absolute_url }}">
 <link rel="stylesheet" href="{{ 'assets/css/main.css' | absolute_url }}">
 <noscript><link rel="stylesheet" href="{{ 'assets/css/noscript.css' | relative_url }}" /></noscript>
 

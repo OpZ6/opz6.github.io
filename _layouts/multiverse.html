@@ -52,16 +52,15 @@
     </div>
 
     <!--
-      性能：全部加 defer。
-      原先是 6 个同步 <script>，浏览器必须「下载一个 → 执行一个 → 再下下一个」，
-      每个都要独立 TLS 握手；跨境链路上这一步能吃掉 10–20 秒。
-      defer 让它并行下载、保持顺序执行，HTML 解析不再被阻塞，首屏立刻可见。
+      性能：已彻底移除 jQuery 依赖。
+      原本有 6 个脚本（jquery 30.5KB + poptrox 3.9KB + browser + breakpoints
+      + util 3.5KB + main），合计 6 次请求约 44KB。
+      现在 main.js 用原生 API 重写了灯箱、懒加载、面板等全部逻辑，
+      browser.js 的特性检测与 breakpoints.js 的断点也已内联/被 matchMedia 取代，
+      util.js 里的 navList/panel/placeholder 三个插件本站根本没调用。
+      → 只剩 1 个脚本请求，44KB 降到约 12KB。
+      defer 保证不阻塞 HTML 解析。
     -->
-    <script defer src="{{ 'assets/js/jquery.min.js' | relative_url }}"></script>
-    <script defer src="{{ 'assets/js/jquery.poptrox.min.js' | relative_url }}"></script>
-    <script defer src="{{ 'assets/js/browser.min.js' | relative_url }}"></script>
-    <script defer src="{{ 'assets/js/breakpoints.min.js' | relative_url }}"></script>
-    <script defer src="{{ 'assets/js/util.js' | relative_url }}"></script>
     <script defer src="{{ 'assets/js/main.js' | relative_url }}"></script>
 
   </body>

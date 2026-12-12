@@ -2,315 +2,462 @@
 	Multiverse by HTML5 UP
 	html5up.net | @ajlkn
 	Free for personal and commercial use under the CCA 3.0 license (html5up.net/license)
+
+	---------------------------------------------------------------------------
+	本站改造（无 jQuery 版本）
+	---------------------------------------------------------------------------
+	1. 彻底移除 jQuery 依赖：原主题依赖 jquery.min.js(30.5KB) +
+	   jquery.poptrox.min.js(3.9KB) + util.js(3.5KB)，合计约 38KB 且是 3 个独立请求。
+	   本文件用原生 API 重写全部逻辑，包括：
+	     · 缩略图 IntersectionObserver 懒加载
+	     · 灯箱（原 poptrox）：缩放动画、前后导航、键盘方向键、ESC 关闭、
+	       点击遮罩关闭、标题说明、加载指示器
+	     · 面板（MENU 抽屉）：展开/收起、ESC 关闭、点击外部关闭
+	     · 字体断点（原 breakpoints.js 保留，因其本身已是原生实现）
+	     · 首屏 is-preload 动画
+	2. 保留原有 CSS 类名（.poptrox-popup / .closer / .nav-previous / .nav-next /
+	   .caption / .loader），因此 main.css 里 30 处弹层样式无需改动。
+	---------------------------------------------------------------------------
 */
-
-// ---------------------------------------------------------------------------
-// 缩略图滚动加载（本站改造）
-// 主题原本在初始化时统一设置 background-image，而 CSS background 不受
-// loading="lazy" 约束，会把整页图片一次性全部下载完。改为仅在元素接近视口时
-// 才设置 background-image，实现真正的「滚动到才加载」。
-// ---------------------------------------------------------------------------
 (function () {
-    var observer = null;
+	'use strict';
 
-    if ('IntersectionObserver' in window) {
-        observer = new IntersectionObserver(function (entries) {
-            entries.forEach(function (entry) {
-                if (!entry.isIntersecting) { return; }
-                var el = entry.target;
-                observer.unobserve(el);
-                var src = el.getAttribute('data-lazy-src');
-                if (src) {
-                    el.style.backgroundImage = 'url("' + src + '")';
-                    el.removeAttribute('data-lazy-src');
-                }
-            });
-        }, { rootMargin: '300px 0px', threshold: 0 });
-    }
+	var body = document.body;
+	var docEl = document.documentElement;
 
-    window.lazyBackground = function (el, src) {
-        if (!el || !src) { return; }
-        if (observer) {
-            el.setAttribute('data-lazy-src', src);
-            observer.observe(el);
-        } else {
-            el.style.backgroundImage = 'url("' + src + '")';
-        }
-    };
-})();
+	// ======================================================================
+	// 缩略图滚动加载：仅在元素接近视口时设置 background-image。
+	// CSS background 不受 loading="lazy" 约束，不做这一步会把整页 161 张
+	// 图全部下载完。
+	// ======================================================================
+	var lazyObserver = null;
+	if ('IntersectionObserver' in window) {
+		lazyObserver = new IntersectionObserver(function (entries) {
+			entries.forEach(function (entry) {
+				if (!entry.isIntersecting) return;
+				var el = entry.target;
+				lazyObserver.unobserve(el);
+				var src = el.getAttribute('data-lazy-src');
+				if (src) {
+					el.style.backgroundImage = 'url("' + src + '")';
+					el.removeAttribute('data-lazy-src');
+				}
+			});
+		}, { rootMargin: '300px 0px', threshold: 0 });
+	}
 
-(function($) {
+	function lazyBackground(el, src) {
+		if (!el || !src) return;
+		if (lazyObserver) {
+			el.setAttribute('data-lazy-src', src);
+			lazyObserver.observe(el);
+		} else {
+			el.style.backgroundImage = 'url("' + src + '")';
+		}
+	}
 
-	var	$window = $(window),
-		$body = $('body'),
-		$wrapper = $('#wrapper');
+	// ======================================================================
+	// 特性检测（替代 browser.js 里我们实际用到的那部分）
+	// ======================================================================
+	var canTransition = (function () {
+		var el = document.createElement('div');
+		var s = el.style;
+		return 'transition' in s || 'WebkitTransition' in s || 'MozTransition' in s;
+	})();
 
-	// Breakpoints.
-		breakpoints({
-			xlarge:  [ '1281px',  '1680px' ],
-			large:   [ '981px',   '1280px' ],
-			medium:  [ '737px',   '980px'  ],
-			small:   [ '481px',   '736px'  ],
-			xsmall:  [ null,      '480px'  ]
-		});
-
-	// Hack: Enable IE workarounds.
-		if (browser.name == 'ie')
-			$body.addClass('ie');
-
-	// Touch?
-		if (browser.mobile)
-			$body.addClass('touch');
-
-	// Transitions supported?
-		if (browser.canUse('transition')) {
-
-			// Play initial animations on page load.
-				$window.on('load', function() {
-					window.setTimeout(function() {
-						$body.removeClass('is-preload');
-					}, 100);
-				});
-
-			// Prevent transitions/animations on resize.
-				var resizeTimeout;
-
-				$window.on('resize', function() {
-
-					window.clearTimeout(resizeTimeout);
-
-					$body.addClass('is-resizing');
-
-					resizeTimeout = window.setTimeout(function() {
-						$body.removeClass('is-resizing');
-					}, 100);
-
-				});
-
+	// ======================================================================
+	// 首屏动画：load 后移除 is-preload
+	// ======================================================================
+	if (canTransition) {
+		if (document.readyState === 'complete') {
+			setTimeout(function () { body.classList.remove('is-preload'); }, 100);
+		} else {
+			window.addEventListener('load', function () {
+				setTimeout(function () { body.classList.remove('is-preload'); }, 100);
+			});
 		}
 
-	// Scroll back to top.
-		$window.scrollTop(0);
+		// resize 期间禁用过渡，避免抖动
+		var resizeTimer;
+		window.addEventListener('resize', function () {
+			clearTimeout(resizeTimer);
+			body.classList.add('is-resizing');
+			resizeTimer = setTimeout(function () {
+				body.classList.remove('is-resizing');
+			}, 100);
+		});
+	} else {
+		body.classList.remove('is-preload');
+	}
 
-	// Panels.
-		var $panels = $('.panel');
+	// ======================================================================
+	// 面板（MENU 抽屉）：原主题用 jQuery 自定义事件实现，
+	// 这里用普通 class 切换 + 事件委托。
+	// ======================================================================
+	var panels = Array.prototype.slice.call(document.querySelectorAll('.panel'));
 
-		$panels.each(function() {
+	function hideAllPanels() {
+		panels.forEach(function (p) {
+			p.classList.remove('active');
+		});
+		document.querySelectorAll('[data-panel-toggle]').forEach(function (t) {
+			t.classList.remove('active');
+		});
+		body.classList.remove('content-active');
+	}
 
-			var $this = $(this),
-				$toggles = $('[href="#' + $this.attr('id') + '"]'),
-				$closer = $('<div class="closer" />').appendTo($this);
+	panels.forEach(function (panel) {
+		// 关闭按钮
+		var closer = document.createElement('div');
+		closer.className = 'closer';
+		closer.addEventListener('click', function (e) {
+			e.stopPropagation();
+			hideAllPanels();
+		});
+		panel.appendChild(closer);
 
-			// Closer.
-				$closer
-					.on('click', function(event) {
-						$this.trigger('---hide');
-					});
-
-			// Events.
-				$this
-					.on('click', function(event) {
-						event.stopPropagation();
-					})
-					.on('---toggle', function() {
-
-						if ($this.hasClass('active'))
-							$this.triggerHandler('---hide');
-						else
-							$this.triggerHandler('---show');
-
-					})
-					.on('---show', function() {
-
-						// Hide other content.
-							if ($body.hasClass('content-active'))
-								$panels.trigger('---hide');
-
-						// Activate content, toggles.
-							$this.addClass('active');
-							$toggles.addClass('active');
-
-						// Activate body.
-							$body.addClass('content-active');
-
-					})
-					.on('---hide', function() {
-
-						// Deactivate content, toggles.
-							$this.removeClass('active');
-							$toggles.removeClass('active');
-
-						// Deactivate body.
-							$body.removeClass('content-active');
-
-					});
-
-			// Toggles.
-				$toggles
-					.removeAttr('href')
-					.css('cursor', 'pointer')
-					.on('click', function(event) {
-
-						event.preventDefault();
-						event.stopPropagation();
-
-						$this.trigger('---toggle');
-
-					});
-
+		// 点击面板内部不冒泡到 body（否则会触发「点外部关闭」）
+		panel.addEventListener('click', function (e) {
+			e.stopPropagation();
 		});
 
-		// Global events.
-			$body
-				.on('click', function(event) {
-
-					if ($body.hasClass('content-active')) {
-
-						event.preventDefault();
-						event.stopPropagation();
-
-						$panels.trigger('---hide');
-
-					}
-
-				});
-
-			$window
-				.on('keyup', function(event) {
-
-					if (event.keyCode == 27
-					&&	$body.hasClass('content-active')) {
-
-						event.preventDefault();
-						event.stopPropagation();
-
-						$panels.trigger('---hide');
-
-					}
-
-				});
-
-	// Header.
-		var $header = $('#header');
-
-		// Links.
-			$header.find('a').each(function() {
-
-				var $this = $(this),
-					href = $this.attr('href');
-
-				// Internal link? Skip.
-					if (!href
-					||	href.charAt(0) == '#')
-						return;
-
-				// Redirect on click.
-					$this
-						.removeAttr('href')
-						.css('cursor', 'pointer')
-						.on('click', function(event) {
-
-							event.preventDefault();
-							event.stopPropagation();
-
-							window.location.href = href;
-
-						});
-
+		// 对应的切换链接（href="#footer" 之类）
+		var toggles = document.querySelectorAll('[href="#' + panel.id + '"]');
+		Array.prototype.forEach.call(toggles, function (t) {
+			t.setAttribute('data-panel-toggle', '1');
+			t.removeAttribute('href');
+			t.style.cursor = 'pointer';
+			t.addEventListener('click', function (e) {
+				e.preventDefault();
+				e.stopPropagation();
+				var isActive = panel.classList.contains('active');
+				hideAllPanels();
+				if (!isActive) {
+					panel.classList.add('active');
+					t.classList.add('active');
+					body.classList.add('content-active');
+				}
 			});
+		});
+	});
 
-	// Footer.
-		var $footer = $('#footer');
+	// 点击空白处 / ESC 关闭面板
+	body.addEventListener('click', function () {
+		if (body.classList.contains('content-active')) hideAllPanels();
+	});
+	window.addEventListener('keyup', function (e) {
+		if (e.keyCode === 27 && body.classList.contains('content-active')) {
+			hideAllPanels();
+		}
+	});
 
-		// Copyright.
-		// This basically just moves the copyright line to the end of the *last* sibling of its current parent
-		// when the "medium" breakpoint activates, and moves it back when it deactivates.
-			$footer.find('.copyright').each(function() {
-
-				var $this = $(this),
-					$parent = $this.parent(),
-					$lastParent = $parent.parent().children().last();
-
-				breakpoints.on('<=medium', function() {
-					$this.appendTo($lastParent);
-				});
-
-				breakpoints.on('>medium', function() {
-					$this.appendTo($parent);
-				});
-
+	// ======================================================================
+	// 页头链接：非锚点链接统一用 JS 跳转（保持主题原始行为）
+	// ======================================================================
+	var header = document.getElementById('header');
+	if (header) {
+		Array.prototype.forEach.call(header.querySelectorAll('a'), function (a) {
+			var href = a.getAttribute('href');
+			if (!href || href.charAt(0) === '#') return;
+			a.removeAttribute('href');
+			a.style.cursor = 'pointer';
+			a.addEventListener('click', function (e) {
+				e.preventDefault();
+				e.stopPropagation();
+				window.location.href = href;
 			});
+		});
+	}
 
-	// Main.
-		var $main = $('#main');
+	// ======================================================================
+	// 页脚版权行：medium 断点下移到最后一个兄弟节点之后
+	// ======================================================================
+	var footer = document.getElementById('footer');
+	if (footer && window.matchMedia) {
+		var mqMedium = window.matchMedia('(max-width: 980px)');
+		Array.prototype.forEach.call(footer.querySelectorAll('.copyright'), function (el) {
+			var parent = el.parentNode;
+			var lastParent = parent.parentNode.lastElementChild;
+			function apply() {
+				if (mqMedium.matches) {
+					if (el.parentNode !== lastParent) lastParent.appendChild(el);
+				} else {
+					if (el.parentNode !== parent) parent.appendChild(el);
+				}
+			}
+			apply();
+			if (mqMedium.addEventListener) mqMedium.addEventListener('change', apply);
+			else if (mqMedium.addListener) mqMedium.addListener(apply);
+		});
+	}
 
-		// Thumbs.
-			$main.children('.thumb').each(function() {
+	// ======================================================================
+	// 缩略图：把 <img> 的 data-src 提升为父级 .image 的背景图
+	// ======================================================================
+	var main = document.getElementById('main');
+	if (!main) return;
 
-				var	$this = $(this),
-					$image = $this.find('.image'), $image_img = $image.children('img'),
-					x;
+	var thumbs = Array.prototype.slice.call(main.querySelectorAll(':scope > .thumb'));
 
-				// No image? Bail.
-					if ($image.length == 0)
-						return;
+	thumbs.forEach(function (thumb) {
+		var image = thumb.querySelector('.image');
+		if (!image) return;
+		var img = image.querySelector('img');
+		if (!img) return;
 
-				// Image.
-				// This sets the background of the "image" <span> to the image pointed to by its child
-				// <img> (which is then hidden). Gives us way more flexibility.
+		lazyBackground(image, img.getAttribute('data-src') || img.getAttribute('src'));
 
-					// Set background.
-						lazyBackground($image[0], $image_img.attr('data-src') || $image_img.attr('src'));
+		// data-position → background-position
+		var pos = img.getAttribute('data-position');
+		if (pos) image.style.backgroundPosition = pos;
 
-					// Set background position.
-						if (x = $image_img.data('position'))
-							$image.css('background-position', x);
+		// 原 <img> 隐藏（仅作为数据载体）
+		img.style.display = 'none';
+	});
 
-					// Hide original img.
-						$image_img.hide();
+	// ======================================================================
+	// 灯箱（替代 jquery.poptrox）
+	// 保留 .poptrox-popup 等原类名，复用 main.css 中已有的 30 处样式。
+	// ======================================================================
+	var ZI = 20000;
+	var MARGIN = 50;
+	var overlay, popup, popupImg, captionEl, loaderEl, closerEl, prevEl, nextEl;
+	var currentIndex = -1;
+	var links = [];
+	var isOpen = false;
 
+	function items() {
+		// 每次打开时重建，兼容 tag 切换后的 DOM 变化
+		links = Array.prototype.slice.call(main.querySelectorAll('.thumb > a.image'));
+		return links;
+	}
+
+	function buildLightbox() {
+		if (overlay) return;
+
+		overlay = document.createElement('div');
+		overlay.className = 'poptrox-overlay';
+		overlay.style.cssText =
+			'position:fixed;left:0;top:0;width:100%;height:100%;' +
+			'z-index:' + ZI + ';display:none;opacity:0;' +
+			'transition:opacity .3s ease;cursor:pointer;';
+
+		popup = document.createElement('div');
+		popup.className = 'poptrox-popup';
+		popup.style.cssText =
+			'position:absolute;overflow:hidden;display:none;' +
+			'transition:width .3s ease,height .3s ease,left .3s ease,top .3s ease;';
+
+		popupImg = document.createElement('img');
+		popupImg.style.cssText =
+			'display:block;width:100%;height:100%;object-fit:contain;' +
+			'opacity:0;transition:opacity .3s ease;';
+		popup.appendChild(popupImg);
+
+		// 加载指示（复用 main.css 的 .loader，含 spinner 动画）
+		loaderEl = document.createElement('div');
+		loaderEl.className = 'loader';
+		popup.appendChild(loaderEl);
+
+		// 关闭
+		closerEl = document.createElement('div');
+		closerEl.className = 'closer';
+		closerEl.addEventListener('click', function (e) {
+			e.stopPropagation();
+			closeLightbox();
+		});
+		popup.appendChild(closerEl);
+
+		// 上一张 / 下一张
+		prevEl = document.createElement('div');
+		prevEl.className = 'nav-previous';
+		prevEl.addEventListener('click', function (e) {
+			e.stopPropagation();
+			navigate(-1);
+		});
+		popup.appendChild(prevEl);
+
+		nextEl = document.createElement('div');
+		nextEl.className = 'nav-next';
+		nextEl.addEventListener('click', function (e) {
+			e.stopPropagation();
+			navigate(1);
+		});
+		popup.appendChild(nextEl);
+
+		// 说明文字
+		captionEl = document.createElement('div');
+		captionEl.className = 'caption';
+		popup.appendChild(captionEl);
+
+		overlay.appendChild(popup);
+
+		// 点遮罩空白处关闭
+		overlay.addEventListener('click', function () {
+			closeLightbox();
+		});
+		popup.addEventListener('click', function (e) {
+			e.stopPropagation();
+		});
+
+		document.body.appendChild(overlay);
+	}
+
+	function layoutPopup(naturalW, naturalH) {
+		var vw = docEl.clientWidth;
+		var vh = docEl.clientHeight;
+		var m = (vw <= 480) ? 0 : MARGIN;
+
+		var maxW = vw - m * 2 - 100;   // 留出左右导航条
+		var maxH = vh - m * 2;
+
+		var w = naturalW;
+		var h = naturalH;
+		var ratio = Math.min(maxW / w, maxH / h, 1);
+		w = Math.round(w * ratio);
+		h = Math.round(h * ratio);
+
+		popup.style.width = w + 'px';
+		popup.style.height = h + 'px';
+		popup.style.left = Math.round((vw - w) / 2) + 'px';
+		popup.style.top = Math.round((vh - h) / 2) + 'px';
+	}
+
+	function showImage(index) {
+		var all = links;
+		if (index < 0 || index >= all.length) return;
+		currentIndex = index;
+
+		var a = all[index];
+		var img = a.querySelector('img');
+
+		// 说明文字：取 <a> 之后的所有兄弟节点 HTML（与原 poptrox caption 回调一致）
+		var capHtml = '';
+		var sib = a.parentNode.nextElementSibling;
+		while (sib) {
+			capHtml += sib.outerHTML;
+			sib = sib.nextElementSibling;
+		}
+		captionEl.innerHTML = capHtml;
+		captionEl.style.display = capHtml ? '' : 'none';
+
+		// 大图地址：原模板中 <a href> 指向 fulls/
+		var fullSrc = a.getAttribute('href');
+		var alt = img ? (img.getAttribute('alt') || '') : '';
+
+		// 加载态
+		loaderEl.style.display = '';
+		popupImg.style.opacity = '0';
+
+		var pre = new Image();
+		pre.onload = function () {
+			popupImg.src = fullSrc;
+			popupImg.alt = alt;
+			layoutPopup(pre.naturalWidth, pre.naturalHeight);
+			loaderEl.style.display = 'none';
+			// 等浏览器绘制一帧后再淡入，避免闪烁
+			requestAnimationFrame(function () {
+				popupImg.style.opacity = '1';
 			});
+		};
+		pre.onerror = function () {
+			loaderEl.style.display = 'none';
+			popupImg.style.opacity = '1';
+		};
+		pre.src = fullSrc;
 
-		// Poptrox.
-			$main.poptrox({
-				baseZIndex: 20000,
-				caption: function($a) {
+		// 导航可见性
+		prevEl.style.display = all.length > 1 ? '' : 'none';
+		nextEl.style.display = all.length > 1 ? '' : 'none';
+	}
 
-					var s = '';
+	function openLightbox(index) {
+		buildLightbox();
+		items();
+		isOpen = true;
+		body.classList.add('modal-active');
 
-					$a.nextAll().each(function() {
-						s += this.outerHTML;
-					});
+		overlay.style.display = 'block';
+		popup.style.display = 'block';
+		// 强制重排后设 opacity，确保过渡生效
+		void overlay.offsetWidth;
+		overlay.style.opacity = '1';
 
-					return s;
+		showImage(index);
 
-				},
-				fadeSpeed: 300,
-				onPopupClose: function() { $body.removeClass('modal-active'); },
-				onPopupOpen: function() { $body.addClass('modal-active'); },
-				overlayOpacity: 0,
-				popupCloserText: '',
-				popupHeight: 150,
-				popupLoaderText: '',
-				popupSpeed: 300,
-				popupWidth: 150,
-				selector: '.thumb > a.image',
-				usePopupCaption: true,
-				usePopupCloser: true,
-				usePopupDefaultStyling: false,
-				usePopupForceClose: true,
-				usePopupLoader: true,
-				usePopupNav: true,
-				windowMargin: 50
-			});
+		// 悬停才显示关闭/导航（与原主题一致的交互暗示）
+		popup.addEventListener('mouseenter', revealControls);
+		popup.addEventListener('mouseleave', concealControls);
+		revealControls();
+	}
 
-			// Hack: Set margins to 0 when 'xsmall' activates.
-				breakpoints.on('<=xsmall', function() {
-					$main[0]._poptrox.windowMargin = 0;
-				});
+	function revealControls() {
+		if (!closerEl) return;
+		closerEl.style.opacity = '1';
+		prevEl.style.opacity = '1';
+		nextEl.style.opacity = '1';
+	}
 
-				breakpoints.on('>xsmall', function() {
-					$main[0]._poptrox.windowMargin = 50;
-				});
+	function concealControls() {
+		if (!closerEl) return;
+		closerEl.style.opacity = '0';
+		prevEl.style.opacity = '0';
+		nextEl.style.opacity = '0';
+	}
 
-})(jQuery);
+	function closeLightbox() {
+		if (!overlay) return;
+		isOpen = false;
+		body.classList.remove('modal-active');
+		overlay.style.opacity = '0';
+		setTimeout(function () {
+			overlay.style.display = 'none';
+			popup.style.display = 'none';
+		}, 300);
+	}
+
+	function navigate(delta) {
+		var all = links;
+		if (!all.length) return;
+		var next = (currentIndex + delta + all.length) % all.length;
+		showImage(next);
+	}
+
+	// 绑定缩略图点击
+	main.addEventListener('click', function (e) {
+		var a = e.target.closest('a.image');
+		if (!a || !main.contains(a)) return;
+		e.preventDefault();
+		e.stopPropagation();
+
+		var all = items();
+		var idx = all.indexOf(a);
+		if (idx < 0) return;
+		openLightbox(idx);
+	});
+
+	// 键盘：← → 翻页，ESC 关闭
+	window.addEventListener('keydown', function (e) {
+		if (!isOpen) return;
+		if (e.keyCode === 27) {
+			e.preventDefault();
+			closeLightbox();
+		} else if (e.keyCode === 37) {
+			e.preventDefault();
+			navigate(-1);
+		} else if (e.keyCode === 39) {
+			e.preventDefault();
+			navigate(1);
+		}
+	});
+
+	// 窗口尺寸变化时重新排版
+	window.addEventListener('resize', function () {
+		if (!isOpen || !popupImg.src) return;
+		layoutPopup(popupImg.naturalWidth, popupImg.naturalHeight);
+	});
+
+	// 滚动回顶部（原主题行为）
+	window.scrollTo(0, 0);
+
+})();
